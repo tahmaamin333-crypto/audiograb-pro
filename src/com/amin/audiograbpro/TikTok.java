@@ -22,8 +22,9 @@ public class TikTok {
         public long duration;
     }
 
-    public static Result extract(String pageUrl) throws Exception {
+    public static Result extract(String pageUrl, android.content.Context ctx) throws Exception {
         String html = get(pageUrl);
+        AGLog.add(ctx, "tiktok", "page bytes=" + html.length());
         Result r = new Result();
         JSONObject item = null;
         Matcher m = Pattern.compile("<script id=\"__UNIVERSAL_DATA_FOR_REHYDRATION__\" type=\"application/json\">(.*?)</script>", Pattern.DOTALL).matcher(html);
@@ -49,6 +50,7 @@ public class TikTok {
                 }
             }
         }
+        AGLog.add(ctx, "tiktok", "itemStruct " + (item != null ? "found" : "missing"));
         if (item == null) throw new Exception("TikTok page did not contain video data (video may be private or region-locked)");
 
         r.title = item.optString("desc", "").trim();
@@ -64,6 +66,7 @@ public class TikTok {
         }
         JSONObject music = item.optJSONObject("music");
         if (music != null) r.audioUrl = music.optString("playUrl", null);
+        AGLog.add(ctx, "tiktok", "playAddr " + (r.videoUrl != null && r.videoUrl.length() > 0 ? "ok" : "missing") + " dur=" + r.duration);
         if (r.videoUrl == null || r.videoUrl.length() == 0) throw new Exception("no playable stream found on the TikTok page");
         if (r.title.length() == 0) r.title = "tiktok_" + item.optString("id", String.valueOf(System.currentTimeMillis()));
         return r;
