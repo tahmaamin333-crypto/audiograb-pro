@@ -50,6 +50,8 @@ public class Pot implements PoTokenProvider {
     private String visitorData;
     private String streamingPot;
 
+    public static volatile String lastError = null;
+
     public Pot(Context c) { this.ctx = c; }
 
     // ---------- initialization ----------
@@ -67,6 +69,8 @@ public class Pot implements PoTokenProvider {
         if (integrityToken == null) throw new Exception("poToken init failed");
         if (System.currentTimeMillis() > expiresAt) throw new Exception("poToken expired");
     }
+
+    private void log(String m) { AGLog.add(ctx, "poToken", m); }
 
     private void boot() {
         try {
@@ -103,6 +107,8 @@ public class Pot implements PoTokenProvider {
     }
 
     private void fail(Exception e) {
+        lastError = "init: " + e.getMessage();
+        log("FAIL " + AGLog.head(e.getMessage(), 120));
         if (initError == null) initError = e;
         initLatch.countDown();
         CountDownLatch l = tokenLatch;
@@ -120,7 +126,9 @@ public class Pot implements PoTokenProvider {
             new Thread(new Runnable() { public void run() {
                 try {
                     String resp = postBotguard("https://www.youtube.com/api/jnn/v1/Create", "[ \"" + REQUEST_KEY + "\" ]");
+                    log("Create HTTP 200, bytes=" + resp.length());
                     final String parsed = parseChallengeData(resp);
+                    log("challenge parsed ok");
                     eval("try{data=" + parsed + ";runBotGuard(data).then(function(result){this.webPoSignalOutput=result.webPoSignalOutput;PoTokenWebView.onRunBotguardResult(result.botguardResponse)},function(error){PoTokenWebView.onJsInitializationError(error+'\\n'+error.stack)})}catch(error){PoTokenWebView.onJsInitializationError(error+'\\n'+error.stack)}");
                 } catch (Exception e) { fail(e); }
             }}).start();
@@ -131,10 +139,12 @@ public class Pot implements PoTokenProvider {
 
         @JavascriptInterface
         public void onRunBotguardResult(final String botguardResponse) {
+            log("BotGuard response bytes=" + (botguardResponse == null ? 0 : botguardResponse.length()));
             new Thread(new Runnable() { public void run() {
                 try {
                     String resp = postBotguard("https://www.youtube.com/api/jnn/v1/GenerateIT",
                             "[ \"" + REQUEST_KEY + "\", \"" + botguardResponse + "\" ]");
+                    log("GenerateIT HTTP 200, bytes=" + resp.length());
                     JSONArray arr = new JSONArray(resp);
                     String tokenB64 = null;
                     long ttl = 0;
@@ -144,6 +154,7 @@ public class Pot implements PoTokenProvider {
                         if (v instanceof Number && ttl == 0) ttl = ((Number) v).longValue();
                     }
                     if (tokenB64 == null) throw new Exception("no integrity token in GenerateIT response");
+                    log("integrity token ok, ttl=" + ttl + "s");
                     final String token = base64ToU8(tokenB64);
                     expiresAt = System.currentTimeMillis() + Math.max(60, ttl - 600) * 1000L;
                     ui.post(new Runnable() { public void run() {
@@ -159,7 +170,8 @@ public class Pot implements PoTokenProvider {
 
         @JavascriptInterface
         public void onObtainPoTokenResult(String identifier, String u8) {
-            try { tokenResult = u8ToBase64(u8); } catch (Throwable t) { tokenError = new Exception(t); }
+            try { tokenResult = u8ToBase64(u8); log("poToken ok for " + AGLog.head(identifier, 14)); }
+            catch (Throwable t) { tokenError = new Exception(t); log("poToken decode FAIL " + AGLog.head(String.valueOf(t), 80)); }
             CountDownLatch l = tokenLatch;
             if (l != null) l.countDown();
         }
@@ -167,6 +179,7 @@ public class Pot implements PoTokenProvider {
         @JavascriptInterface
         public void onObtainPoTokenError(String identifier, String err) {
             tokenError = new Exception(err);
+            log("obtainPoToken FAIL " + AGLog.head(err, 80));
             CountDownLatch l = tokenLatch;
             if (l != null) l.countDown();
         }
@@ -241,6 +254,8 @@ public class Pot implements PoTokenProvider {
                 return new PoTokenResult(visitorData, playerPot, streamingPot);
             }
         } catch (Throwable t) {
+            lastError = "token: " + t.getMessage();
+            log("provider FAIL " + AGLog.head(String.valueOf(t.getMessage()), 120));
             return null;
         }
     }
