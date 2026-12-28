@@ -136,8 +136,15 @@ public class Pot implements PoTokenProvider {
                     String resp = postBotguard("https://www.youtube.com/api/jnn/v1/GenerateIT",
                             "[ \"" + REQUEST_KEY + "\", \"" + botguardResponse + "\" ]");
                     JSONArray arr = new JSONArray(resp);
-                    final String token = base64ToU8(arr.getString(0));
-                    long ttl = arr.getLong(1);
+                    String tokenB64 = null;
+                    long ttl = 0;
+                    for (int i = 0; i < arr.length(); i++) {
+                        Object v = arr.opt(i);
+                        if (v instanceof String && tokenB64 == null && ((String) v).length() > 20) tokenB64 = (String) v;
+                        if (v instanceof Number && ttl == 0) ttl = ((Number) v).longValue();
+                    }
+                    if (tokenB64 == null) throw new Exception("no integrity token in GenerateIT response");
+                    final String token = base64ToU8(tokenB64);
                     expiresAt = System.currentTimeMillis() + Math.max(60, ttl - 600) * 1000L;
                     ui.post(new Runnable() { public void run() {
                         try {
