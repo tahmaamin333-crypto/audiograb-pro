@@ -137,6 +137,31 @@
     setMsg('بيتم الإيقاف…', '');
   });
 
+  var logCard = $('logCard'), logBox = $('logBox');
+  function refreshLog() {
+    if (window.AG && window.AG.getLog) logBox.textContent = window.AG.getLog();
+  }
+  $('logToggle').addEventListener('click', function () {
+    logCard.classList.toggle('hidden');
+    if (!logCard.classList.contains('hidden')) refreshLog();
+  });
+  $('logRefresh').addEventListener('click', refreshLog);
+  $('logCopy').addEventListener('click', function () {
+    refreshLog();
+    var text = logBox.textContent || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { setMsg('اتنسخ السجل', 'ok'); },
+        function () { setMsg('مش قادر أنسخ — استخدم زرار شارك', 'error'); });
+    } else { setMsg('مش قادر أنسخ — استخدم زرار شارك', 'error'); }
+  });
+  $('logShare').addEventListener('click', function () {
+    if (window.AG && window.AG.shareLog) window.AG.shareLog();
+  });
+  $('logClear').addEventListener('click', function () {
+    if (window.AG && window.AG.clearLog) window.AG.clearLog();
+  });
+  window.AG_onLogCleared = function () { logBox.textContent = '(السجل فضي)'; setMsg('اتمسح السجل', 'ok'); };
+
   $('paste').addEventListener('click', function () {
     if (navigator.clipboard && navigator.clipboard.readText) {
       navigator.clipboard.readText().then(function (t) { urlEl.value = t.trim(); }).catch(function () { urlEl.focus(); });
