@@ -30,12 +30,14 @@ public class Engine {
         }
     }
 
+    private static Context appCtx;
     private static final List<Item> items = new ArrayList<>();
     private static boolean inited;
     private static String lastTitle = "download";
 
     public static synchronized void init(Context ctx) {
         if (inited) return;
+        appCtx = ctx.getApplicationContext();
         if (android.os.Build.VERSION.SDK_INT < 26) {
             throw new IllegalStateException("التطبيق محتاج أندرويد 8 أو أحدث (API 26)");
         }
@@ -46,11 +48,12 @@ public class Engine {
         inited = true;
     }
 
-    public static synchronized JSONObject analyze(String rawUrl) throws Exception {
+    public static synchronized JSONObject analyze(Context ctx, String rawUrl) throws Exception {
         String url = rawUrl == null ? "" : rawUrl.trim();
         if (url.length() == 0) throw new Exception("لينك فاضي");
         if (!url.startsWith("http")) url = "https://" + url;
         items.clear();
+        AGLog.add(ctx, "analyze", AGLog.head(url, 120));
         String lower = url.toLowerCase();
         if (lower.contains("youtube.com") || lower.contains("youtu.be")) return youtube(url);
         if (lower.contains("tiktok.com")) return tiktok(url);
@@ -80,8 +83,15 @@ public class Engine {
     }
 
     private static JSONObject youtube(String url) throws Exception {
+        AGLog.add(appCtx, "youtube", "getStreamInfo start");
         StreamingService svc = NewPipe.getServiceByUrl(url);
-        StreamInfo info = StreamInfo.getInfo(svc, url);
+        StreamInfo info;
+        try {
+            info = StreamInfo.getInfo(svc, url);
+        } catch (Exception e) {
+            String why = Pot.lastError;
+            throw new Exception(e.getMessage() + (why == null ? " | poToken: مفيش تفاصيل" : " | poToken: " + why));
+        }
         String title = info.getName();
         lastTitle = title;
         String thumb = "";
@@ -108,6 +118,7 @@ public class Engine {
             String mime = ext.equals("webm") ? "audio/webm" : (ext.equals("mp3") ? "audio/mpeg" : "audio/mp4");
             items.add(new Item("صوت " + s.getQuality() + " (" + ext + ")", s.getUrl(), ext, mime, "audio"));
         }
+        AGLog.add(appCtx, "youtube", "streams: muxed/audio=" + items.size());
         if (items.isEmpty()) {
             throw new Exception("يوتيوب رجّع مفيش ستريمات متاحة. غالبًا محتاج poToken والتوليد فشل على الجهاز ده.");
         }
@@ -119,7 +130,7 @@ public class Engine {
     }
 
     private static JSONObject tiktok(String url) throws Exception {
-        TikTok.Result r = TikTok.extract(url);
+        TikTok.Result r = TikTok.extract(url, appCtx);
         lastTitle = r.title;
         items.add(new Item("فيديو (mp4)", r.videoUrl, "mp4", "video/mp4", "video"));
         if (r.audioUrl != null && r.audioUrl.length() > 0) {
@@ -129,12 +140,14 @@ public class Engine {
     }
 
     private static JSONObject direct(String url) throws Exception {
+        AGLog.add(appCtx, "direct", "HEAD " + AGLog.head(url, 100));
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod("HEAD");
         c.setConnectTimeout(15000);
         c.setReadTimeout(15000);
         c.setRequestProperty("User-Agent", "Mozilla/5.0");
         int code = c.getResponseCode();
+        AGLog.add(appCtx, "direct", "HTTP " + code + " type=" + c.getContentType() + " len=" + c.getContentLength());
         if (code >= 400) throw new Exception("اللينك رجّع HTTP " + code);
         String type = c.getContentType() == null ? "" : c.getContentType();
         long len = c.getContentLength();
@@ -173,12 +186,14 @@ public class Engine {
     public static String download(Context ctx, int index, Saver.Progress p, Cancel c) throws Exception {
         Item it = item(index);
         if (it == null) throw new Exception("اختار صيغة الأول");
+        AGLog.add(ctx, "download", it.kind + " " + AGLog.head(it.url, 90));
         HttpURLConnection conn = (HttpURLConnection) new URL(it.url).openConnection();
         conn.setConnectTimeout(20000);
         conn.setReadTimeout(30000);
         conn.setInstanceFollowRedirects(true);
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3");
         int code = conn.getResponseCode();
+        AGLog.add(ctx, "download", "HTTP " + code + " len=" + conn.getContentLengthLong());
         if (code >= 400) throw new Exception("السيرفر رفض التنزيل (HTTP " + code + ")");
         long total = conn.getContentLengthLong();
         InputStream in = conn.getInputStream();
