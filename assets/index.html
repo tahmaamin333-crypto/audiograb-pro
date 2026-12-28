@@ -11,6 +11,7 @@
 <header>
   <h1>AudioGrab Pro</h1>
   <p class="sub">يوتيوب، تيك توك، وأي لينك ملف مباشر — تنزيل على التليفون من غير سيرفر.</p>
+  <button id="logToggle" class="ghost small" type="button">سجل التشغيل</button>
 </header>
 
 <main>
@@ -37,6 +38,17 @@
   <section id="progressCard" class="card hidden">
     <div class="bar"><div id="bar"></div></div>
     <div id="ptext" class="ptext">0%</div>
+  </section>
+
+  <section id="logCard" class="card hidden">
+    <label>سجل التشغيل — كل خطوة ونتيجتها</label>
+    <pre id="logBox" dir="ltr"></pre>
+    <div class="actions wrap">
+      <button id="logRefresh" class="ghost" type="button">تحديث</button>
+      <button id="logCopy" class="ghost" type="button">انسخ</button>
+      <button id="logShare" class="primary" type="button">شارك</button>
+      <button id="logClear" class="danger" type="button">امسح</button>
+    </div>
   </section>
 
   <section id="msgCard" class="card hidden">
