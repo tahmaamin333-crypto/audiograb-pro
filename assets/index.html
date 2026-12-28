@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1b2a">
+<title>AudioGrab Pro</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>AudioGrab Pro</h1>
+  <p class="sub">يوتيوب، تيك توك، وأي لينك ملف مباشر — تنزيل على التليفون من غير سيرفر.</p>
+</header>
+
+<main>
+  <section class="card">
+    <label for="url">اللينك</label>
+    <div class="row">
+      <input id="url" type="url" inputmode="url" dir="ltr" placeholder="https://youtu.be/..." autocomplete="off" spellcheck="false">
+      <button id="paste" class="ghost" type="button">لصق</button>
+    </div>
+    <div class="actions">
+      <button id="analyze" class="primary" type="button">تحليل اللينك</button>
+      <button id="cancel" class="danger hidden" type="button">إيقاف</button>
+    </div>
+  </section>
+
+  <section id="resultCard" class="card hidden">
+    <div id="meta" class="meta"></div>
+    <div id="note" class="note hidden"></div>
+    <label>الصيغة</label>
+    <div id="streams" class="streams"></div>
+    <button id="download" class="primary" type="button" disabled>نزّل</button>
+  </section>
+
+  <section id="progressCard" class="card hidden">
+    <div class="bar"><div id="bar"></div></div>
+    <div id="ptext" class="ptext">0%</div>
+  </section>
+
+  <section id="msgCard" class="card hidden">
+    <p id="msg"></p>
+  </section>
+</main>
+
+<footer>
+  <p>الملفات بتتحفظ في مجلد <span dir="ltr">Download/AudioGrabPro</span></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
