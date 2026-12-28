@@ -52,7 +52,7 @@ public class Bridge {
             public void run() {
                 try {
                     Engine.init(act);
-                    JSONObject res = Engine.analyze(url);
+                    JSONObject res = Engine.analyze(act, url);
                     js("window.AG_onResult(" + res.toString() + ")");
                 } catch (Throwable t) {
                     js("window.AG_onError(" + JSONObject.quote(friendly(t)) + ")");
@@ -86,6 +86,28 @@ public class Bridge {
 
     @JavascriptInterface
     public void cancel() { cancelled = true; }
+
+    @JavascriptInterface
+    public String getLog() { return AGLog.dump(act); }
+
+    @JavascriptInterface
+    public void clearLog() { AGLog.clear(act); js("window.AG_onLogCleared()"); }
+
+    @JavascriptInterface
+    public void shareLog() {
+        final String text = AGLog.dump(act);
+        act.runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(android.content.Intent.EXTRA_SUBJECT, "AudioGrab Pro log");
+                    i.putExtra(android.content.Intent.EXTRA_TEXT, text);
+                    act.startActivity(android.content.Intent.createChooser(i, "مشاركة السجل"));
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
 
     @JavascriptInterface
     public void openFolder() { }
